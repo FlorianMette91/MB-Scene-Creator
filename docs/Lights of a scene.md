@@ -8,7 +8,7 @@ the same rules the services use.
 
 | In the editor | Field | Effect |
 |---|---|---|
-| Percent field | `light_brightness` | Own brightness for this light, e.g. 5 % for a long LED strip. Empty = scene brightness |
+| Brightness slider | `light_brightness` | Own brightness for this light, e.g. 5 % for a long LED strip. Use scene brightness = remove the override |
 | **Only if on** | `optional` | Takes part only if the light is on when the scene starts, joins later when it is turned on |
 | **Don't control** | `exclude` | The scene does not touch this light: it is neither turned on nor off nor changed. These lights are listed with **Control again** |
 | **As one light** | `keep_groups` | All lights of a light group get the same color. **Light by light** undoes it |
@@ -116,7 +116,7 @@ data:
 
 In the scene editor, choose **Choose lamp color** under a lamp. The existing color editor
 lets you select hue and saturation, or a white tone. Brightness remains independently
-adjustable using the percentage field. **Use preset color** removes the override.
+adjustable using the 0–100% slider. **Use preset color** removes the override.
 Color controls are shown only for color or color-temperature capable lamps.
 White-only lamps use the nearest white tone, as with preset colors.
 
@@ -125,4 +125,4 @@ optional lamps joining later, and music changes. It takes precedence over scene 
 random color selection, and the multicolor gradient. Other lamps retain the preset behavior.
 A fixed color in a dynamic or music scene stays fixed until its override is removed.
 Group overrides apply to resolved members; an explicit member override takes priority.
-The same percentage rules remain: blank inherits scene brightness, zero switches off at start.
+Without an override, the slider follows the scene brightness. “Use scene brightness” removes an override. Zero switches off at start.

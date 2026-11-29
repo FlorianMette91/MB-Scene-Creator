@@ -103,3 +103,10 @@ The sidebar uses the MB monogram with three light points. It inherits the Home A
 theme color, while the integration logo uses cyan, violet and amber on a dark background.
 After updating to 0.1.1, restart Home Assistant and reload the page or Companion app
 to load the new versioned icon set. The vector originals are in `assets/logo/`.
+
+## Per-lamp brightness sliders (0.1.2)
+
+Each lamp has a 0–100% brightness slider and a visible value. Moving it stores an
+independent lamp brightness. Use **Use scene brightness** to remove that override.
+Until adjusted, the slider follows the current scene brightness. Zero means off at start.
+Existing saved percentages remain unchanged. Preview and saving use the same service payloads.

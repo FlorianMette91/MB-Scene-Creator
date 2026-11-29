@@ -584,6 +584,7 @@ export const SceneEditor: React.FunctionComponent<{
                                     <div className={"sp-list"}>
                                         {sceneLights.map(light => {
                                             const value = lightBrightness[light.entity_id];
+                                            const brightnessPercent = value ?? Math.round((tun.customBrightness ? tun.customBrightnessValue : (preset?.bri ?? 255)) / 255 * 100);
                                             const ownColor = lightColors[light.entity_id];
                                             const attrs = hass?.states?.[light.entity_id]?.attributes ?? {};
                                             const canColor = (attrs.supported_color_modes ?? []).some((m: string) =>
@@ -599,28 +600,31 @@ export const SceneEditor: React.FunctionComponent<{
                                                             {isGroup && <span className={"sp-secondary sp-small"}> · {t("as_one_light")}</span>}
                                                             {light.gradient && gradient && !ownColor && <span className={"sp-secondary sp-small"}> · {t("gradient_badge")}</span>}
                                                         </span>
-                                                        <span className={"sp-num small"}>
-                                                            <input
-                                                                type={"number"}
-                                                                min={0}
-                                                                max={100}
-                                                                placeholder={"–"}
-                                                                aria-label={t("brightness")}
-                                                                value={value === undefined ? "" : value}
-                                                                onChange={(e) => {
-                                                                    const raw = e.target.value;
-                                                                    const next = {...lightBrightness};
-                                                                    if (raw === "") {
-                                                                        delete next[light.entity_id];
-                                                                    } else {
-                                                                        next[light.entity_id] = Math.max(0, Math.min(100, Number(raw)));
-                                                                    }
-                                                                    setLightBrightness(next);
-                                                                }}
-                                                            />
-                                                            <span className={"sp-unit"}>%</span>
+                                                        <span className={"sp-secondary sp-small"} style={{whiteSpace: "nowrap"}}>
+                                                            {brightnessPercent} %{value === undefined ? ` · ${t("light_scene_brightness")}` : ""}
                                                         </span>
                                                     </div>
+                                                    <input
+                                                        className={"sp-range scene-light-brightness"}
+                                                        type={"range"}
+                                                        min={0}
+                                                        max={100}
+                                                        step={1}
+                                                        aria-label={`${light.name}: ${t("brightness")}`}
+                                                        value={brightnessPercent}
+                                                        onChange={(e) => setLightBrightness(prev => ({
+                                                            ...prev, [light.entity_id]: Number(e.target.value)
+                                                        }))}
+                                                    />
+                                                    {value !== undefined && <div className={"sp-list-actions"}>
+                                                        <button className={"sp-chip small scene-light-brightness-reset"} onClick={() => {
+                                                            setLightBrightness(prev => {
+                                                                const next = {...prev};
+                                                                delete next[light.entity_id];
+                                                                return next;
+                                                            });
+                                                        }}>{t("light_reset_brightness")}</button>
+                                                    </div>}
                                                     {canColor && <div className={"sp-list-actions"}>
                                                         <button className={"sp-chip small" + (ownColor ? " active" : "")}
                                                             aria-expanded={colorLight === light.entity_id}
