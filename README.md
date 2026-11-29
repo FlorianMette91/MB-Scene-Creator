@@ -41,10 +41,10 @@ Quellen: [Marketplace](https://www.home-assistant.io/integrations/marketplace/),
 
 Im Szeneneditor unter **Lampen dieser Szene** auf **Lampenfarbe wählen** klicken.
 Farbton und Sättigung oder einen Weißton einstellen. Die Helligkeit daneben separat
-in Prozent wählen. **Testen** wendet die Werte an; **Speichern** behält sie dauerhaft.
+mit dem Schieberegler von 0 bis 100 % wählen. **Testen** wendet die Werte an; **Speichern** behält sie dauerhaft.
 **Vorlagenfarbe verwenden** entfernt die individuelle Farbwahl.
 
-- Eine leere Helligkeit übernimmt die Szenenhelligkeit; 0 schaltet die Lampe beim Start aus.
+- Ohne eigene Einstellung gilt die Szenenhelligkeit. „Szenenhelligkeit übernehmen“ setzt den Regler darauf zurück; 0 % schaltet die Lampe beim Start aus.
 - Eigene Farben bleiben bei dynamischen Szenen und Musik-Szenen fest.
 - Sie haben Vorrang vor der globalen Farbintensität und dem Farbverlauf einer Verlaufslampe.
 - Lampen mit ausschließlich Weißlicht erhalten den nächstliegenden Weißton.
