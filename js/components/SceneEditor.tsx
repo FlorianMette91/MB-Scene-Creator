@@ -1,3 +1,4 @@
+// Modified by Codex (2026): palette swatches and reversible live preview.
 // Modified for MB Scene Creator (2026): independent integration namespace.
 // Modified by Codex (2026): individual lamp colors and saturation.
 // Added by andrejem (2026): scene editor (full screen on phones, side panel on wide screens).
@@ -9,6 +10,7 @@
 // the editor then shows the speaker and when the scene starts by itself.
 // Gradient lamps (3.3): switch "all colors on gradient lamps", shown when the scene has such a lamp.
 
+import {ScenePreview} from "../scenePreview";
 import {ColorEditor, COLOR_EDITOR_CSS} from "./ColorEditor";
 import {rgbToHex, xyToRgb} from "../palette";
 import React, {useEffect, useMemo, useRef, useState} from "react";
@@ -16,7 +18,7 @@ import HaIcon from "./hass/building_blocks/HaIcon";
 import {HaTargetSelectorValue} from "./hass/selectors/HaTargetSelector";
 import {Translate} from "../i18n";
 import {Preset} from "../types";
-import {BrightnessField, Collapsible, FocusField, MoreOptions, SaturationField, Segmented, SwitchRow, TargetField, previewBrightness} from "./Controls";
+import {BrightnessField, Collapsible, FocusField, MoreOptions, SaturationField, Segmented, SwitchRow, TargetField} from "./Controls";
 import {PresetTile} from "./PresetTile";
 import {
     DAYTIME_PRESET_ID, DEFAULT_TUNABLES, MEDIA_PLAYER_ANY, MUSIC_PRESET_ID, MusicSettings, SavedScene, SetTunable, Tunables, areaName, hasTargets, newId, presetImage,
@@ -81,6 +83,91 @@ export const SceneEditor: React.FunctionComponent<{
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [livePreview, setLivePreview] = useState(false);
+    const [previewActive, setPreviewActive] = useState(false);
+    const preview = useRef<ScenePreview | null>(null);
+    const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const previewPayload = useRef<() => any>(() => ({}));
+    const closing = useRef(false);
+    const cancelTimer = () => {
+        if (previewTimer.current) clearTimeout(previewTimer.current);
+        previewTimer.current = null;
+    };
+    const showPreview = async () => {
+        if (closing.current) return;
+        const session = preview.current;
+        if (!session) return;
+        // A failed command can still have partially changed lights: keep rollback available.
+        setPreviewActive(true);
+        try {
+            await session.apply(previewPayload.current());
+            if (!closing.current && session === preview.current) setError("");
+        } catch (err: any) {
+            if (!closing.current && session === preview.current) {
+                setError(`${t("preview_failed")} ${err?.message ?? String(err)}`);
+                setLivePreview(false);
+            }
+        }
+    };
+    const endPreview = async (keep = false) => {
+        cancelTimer();
+        closing.current = true;
+        setLivePreview(false);
+        await preview.current?.end(keep);
+        setPreviewActive(false);
+    };
+    const cancelEditor = async () => {
+        if (closing.current || busy) return;
+        setBusy(true);
+        try {
+            await endPreview();
+            onClose();
+        } catch (err: any) {
+            setError(`${t("preview_restore_failed")} ${err?.message ?? String(err)}`);
+            closing.current = false;
+        } finally {
+            setBusy(false);
+        }
+    };
+    const undoPreview = async () => {
+        setBusy(true);
+        try {
+            await endPreview();
+            preview.current = new ScenePreview(msg => hassRef.current.callWS(msg));
+            setError("");
+        } catch (err: any) {
+            setError(`${t("preview_restore_failed")} ${err?.message ?? String(err)}`);
+        } finally {
+            closing.current = false;
+            setBusy(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!draft) return;
+        const session = new ScenePreview(msg => hassRef.current.callWS(msg));
+        preview.current = session;
+        closing.current = false;
+        setLivePreview(false);
+        setPreviewActive(false);
+        return () => {
+            cancelTimer();
+            // Navigation/unmount: the server also restores if the connection is lost.
+            closing.current = true;
+            preview.current?.end().catch(() => {});
+            preview.current = null;
+        };
+    }, [draft]);
+
+    useEffect(() => {
+        cancelTimer();
+        if (draft && livePreview && !closing.current && !busy && presetId !== MUSIC_PRESET_ID && hasTargets(targets)) {
+            previewTimer.current = setTimeout(() => {
+                void showPreview();
+            }, 300);
+        }
+        return cancelTimer;
+    }, [draft, livePreview, busy, presetId, targets, tun, exclude, keepGroups, optional, lightBrightness, lightColors, gradient]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const open = draft !== null;
     const editing = draft?.scene;
@@ -142,13 +229,13 @@ export const SceneEditor: React.FunctionComponent<{
                 if (picker && presetId) {
                     setPicker(false);
                 } else {
-                    onClose();
+                    void cancelEditor();
                 }
             }
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [open, picker, presetId, onClose]);
+    });
 
     const groupCandidates = useMemo(() => {
         const inScene = new Set(sceneLights.map(l => l.entity_id));
@@ -259,14 +346,20 @@ export const SceneEditor: React.FunctionComponent<{
         return {service, payload};
     };
 
+    previewPayload.current = () => {
+        const payload = sceneCall().payload;
+        const allowed = ["preset_id", "targets", "brightness", "exclude", "keep_groups", "optional",
+            "light_brightness", "light_colors", "saturation"];
+        return Object.fromEntries(Object.entries(payload).filter(([key]) => allowed.includes(key)));
+    };
+
     const tryOnLights = () => {
         if (!presetId || !hasTargets(targets)) {
             setError(t("need_targets"));
             return;
         }
-        setError("");
-        const {service, payload} = sceneCall();
-        hass.callService("mb_scene_creator", service, payload).catch(err => setError(err?.message ?? String(err)));
+        cancelTimer();
+        void showPreview();
     };
 
     // the scene entity shows up shortly after saving: then put it into the chosen room
@@ -328,7 +421,10 @@ export const SceneEditor: React.FunctionComponent<{
         setBusy(true);
         setError("");
         try {
+            cancelTimer();
+            if (livePreview) await preview.current?.apply(previewPayload.current());
             await hass.callService("mb_scene_creator", "save_scene", payload);
+            await endPreview(true);
             const areaChanged = !editing || asNew || areaId !== draft?.areaId;
             if (areaChanged) {
                 await assignArea(sceneId).catch(() => {/* the scene is saved, only the room failed */});
@@ -336,6 +432,7 @@ export const SceneEditor: React.FunctionComponent<{
             onSaved();
             onClose();
         } catch (err: any) {
+            closing.current = false;
             setError(err?.message ?? String(err));
         } finally {
             setBusy(false);
@@ -346,10 +443,14 @@ export const SceneEditor: React.FunctionComponent<{
         if (!editing || !window.confirm(t("delete_confirm", {name: editing.name}))) {
             return;
         }
-        hass.callService("mb_scene_creator", "delete_saved_scene", {id: editing.id}).then(() => {
+        setBusy(true);
+        endPreview().then(() => hass.callService("mb_scene_creator", "delete_saved_scene", {id: editing.id})).then(() => {
             onSaved();
             onClose();
-        }).catch(err => setError(err?.message ?? String(err)));
+        }).catch(err => {
+            closing.current = false;
+            setError(err?.message ?? String(err));
+        }).finally(() => setBusy(false));
     };
 
     const copyEntityId = () => {
@@ -381,7 +482,7 @@ export const SceneEditor: React.FunctionComponent<{
     return (
         <div className={"sp-overlay"} onClick={(e) => {
             if (e.target === e.currentTarget) {
-                onClose();
+                void cancelEditor();
             }
         }}>
             <style>{COLOR_EDITOR_CSS}</style>
@@ -392,17 +493,19 @@ export const SceneEditor: React.FunctionComponent<{
                             <button className={"sp-icon-btn"} aria-label={t("back")} onClick={() => setPicker(false)}>
                                 <HaIcon icon={"mdi:arrow-left"} size={24}/>
                             </button> :
-                            <button className={"sp-icon-btn"} aria-label={t("close")} onClick={onClose}>
+                            <button className={"sp-icon-btn"} aria-label={t("close")} onClick={() => {
+                                void cancelEditor();
+                            }}>
                                 <HaIcon icon={"mdi:close"} size={24}/>
                             </button>
                     }
                     <div className={"sp-sheet-title"}>{picker ? t("choose_preset") : (editing ? t("editor_edit") : t("editor_new"))}</div>
-                    {!picker && <button className={"sp-btn text"} onClick={tryOnLights}>{t("test")}</button>}
+                    {!picker && <button className={"sp-btn text"} disabled={busy || !isAdmin || musicOn} onClick={tryOnLights}>{t("test")}</button>}
                 </div>
 
                 {
                     picker ?
-                        <div className={"sp-sheet-body"}>
+                        <div className={"sp-sheet-body"} inert={busy}>
                             <label className={"sp-search"}>
                                 <HaIcon icon={"mdi:magnify"} size={20}/>
                                 <input type={"search"} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)}/>
@@ -418,7 +521,10 @@ export const SceneEditor: React.FunctionComponent<{
                                         imgSrc={presetImage(p)}
                                         onClick={(id) => {
                                             if (id === DAYTIME_PRESET_ID && onDaytime && draft && !editing) {
-                                                onDaytime({...draft, name: nameAuto ? "" : name, areaId, targets});
+                                                void endPreview().then(() => onDaytime({...draft, name: nameAuto ? "" : name, areaId, targets})).catch(err => {
+                                                    closing.current = false;
+                                                    setError(err?.message ?? String(err));
+                                                });
                                                 return;
                                             }
                                             setPresetId(id);
@@ -429,7 +535,7 @@ export const SceneEditor: React.FunctionComponent<{
                             </div>
                             {pickerPresets.length === 0 && <div className={"sp-secondary"}>{t("no_results")}</div>}
                         </div> :
-                        <div className={"sp-sheet-body"}>
+                        <div className={"sp-sheet-body"} inert={busy}>
                             <label className={"sp-field"}>
                                 <span className={"sp-field-label"}>{t("name")}</span>
                                 <input
@@ -542,16 +648,23 @@ export const SceneEditor: React.FunctionComponent<{
                                 onChange={(v) => set("dynamic", v === "dynamic")}
                             />
 
+                            <div className={"sp-field"}>
+                                {isAdmin && !musicOn && <SwitchRow label={t("live_preview")} value={livePreview} onChange={(enabled) => {
+                                    if (busy) return;
+                                    if (enabled) setLivePreview(true);
+                                    else void undoPreview();
+                                }}/>}
+                                <div className={"sp-secondary sp-small"}>{t(musicOn ? "preview_music_help" : "preview_help")}</div>
+                                {previewActive && <button className={"sp-btn text preview-undo"} disabled={busy} onClick={() => {
+                                    void undoPreview();
+                                }}>{t("preview_undo")}</button>}
+                            </div>
+
                             <BrightnessField
                                 t={t}
                                 enabled={tun.customBrightness}
                                 value={tun.customBrightnessValue}
                                 presetBri={preset?.bri}
-                                onLive={(bri) => previewBrightness(
-                                    hass,
-                                    sceneLights.map(l => l.entity_id).filter(e => lightBrightness[e] === undefined),
-                                    bri
-                                )}
                                 onChange={(enabled, value) => setTun(prev => ({...prev, customBrightness: enabled, customBrightnessValue: value}))}
                             />
 
@@ -624,6 +737,20 @@ export const SceneEditor: React.FunctionComponent<{
                                                                 return next;
                                                             });
                                                         }}>{t("light_reset_brightness")}</button>
+                                                    </div>}
+                                                    {canColor && !musicOn && <div className={"sp-list-actions"} role={"group"} aria-label={`${light.name}: ${t("lamp_palette")}`}>
+                                                        {(preset?.lights ?? []).map((color, index) => {
+                                                            const selected = !!ownColor && ownColor[0] === color.x && ownColor[1] === color.y;
+                                                            return <button key={index} className={"scene-palette-swatch"}
+                                                                aria-label={t("lamp_palette_color", {n: index + 1})}
+                                                                aria-pressed={selected}
+                                                                title={t("lamp_palette_color", {n: index + 1})}
+                                                                style={{width: 36, height: 36, borderRadius: "50%", cursor: "pointer",
+                                                                    background: rgbToHex(xyToRgb(color)),
+                                                                    border: "2px solid var(--sp-card)",
+                                                                    outline: selected ? "2px solid var(--sp-accent)" : "1px solid var(--sp-line)"}}
+                                                                onClick={() => setLightColors(prev => ({...prev, [light.entity_id]: [color.x, color.y]}))}/>;
+                                                        })}
                                                     </div>}
                                                     {canColor && <div className={"sp-list-actions"}>
                                                         <button className={"sp-chip small" + (ownColor ? " active" : "")}

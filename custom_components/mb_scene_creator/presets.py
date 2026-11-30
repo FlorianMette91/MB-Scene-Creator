@@ -1,3 +1,4 @@
+# Modified by Codex (2026): reversible connection-owned scene previews.
 # Modified for MB Scene Creator (2026): independent integration namespace.
 # Modified by Codex (2026): optional persistent per-light colors.
 # Modified by andrejem (2026): optional brightness per light (light_brightness), runtime presets,
@@ -40,6 +41,7 @@ async def apply_preset(
     gradient=True,
     saturation=None,
     light_colors=None,
+    blocking=False,
 ):
     preset_data = RUNTIME_PRESETS.get(preset_id)
     for preset in [] if preset_data else PRESET_DATA.get("presets", []):
@@ -143,8 +145,15 @@ async def apply_preset(
             "light",
             "turn_on",
             light_params,
-            blocking=False,
+            blocking=blocking,
         )
         tasks.append(task)
 
-    await asyncio.gather(*tasks)
+    if blocking:
+        # Finish every lamp write before rollback, even when one lamp fails.
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
+    else:
+        await asyncio.gather(*tasks)

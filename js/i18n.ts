@@ -1,3 +1,4 @@
+// Modified by Codex (2026): palette and reversible preview labels.
 // Modified for MB Scene Creator (2026): independent integration namespace.
 // Added by andrejem (2026): panel texts in English and German (German when Home Assistant runs in German)
 
@@ -91,6 +92,14 @@ const EN = {
     delete_confirm: "Delete saved scene \"{name}\"?",
     name: "Name",
     lights_heading: "Lights of this scene",
+    live_preview: "Live preview",
+    preview_help: "Preview changes colors and brightness immediately. Undo or closing restores the previous light states; saving keeps the preview. Dynamic scenes are previewed as a still image. Stop active MB scenes first. Gradient lamps are not supported.",
+    preview_music_help: "Live preview is available for color presets, not music scenes.",
+    preview_undo: "Undo preview",
+    preview_failed: "Preview could not be applied.",
+    preview_restore_failed: "Lights could not be restored. Please retry Undo.",
+    lamp_palette: "Preset colors",
+    lamp_palette_color: "Use palette color {n}",
     light_own_color: "Own color",
     light_preset_color: "Choose lamp color",
     light_reset_color: "Use preset color",
@@ -311,6 +320,14 @@ const DE: {[K in Key]: string} = {
     delete_confirm: "Gespeicherte Szene „{name}“ löschen?",
     name: "Name",
     lights_heading: "Lampen dieser Szene",
+    live_preview: "Live-Vorschau",
+    preview_help: "Die Vorschau ändert Farbe und Helligkeit direkt. Rückgängig oder Schließen stellt den vorherigen Lichtzustand wieder her; Speichern behält die Vorschau. Dynamische Szenen werden als Standbild gezeigt. Laufende MB-Szenen vorher stoppen. Verlaufslampen werden nicht unterstützt.",
+    preview_music_help: "Die Live-Vorschau steht für Farbvorlagen zur Verfügung, nicht für Musik-Szenen.",
+    preview_undo: "Vorschau rückgängig",
+    preview_failed: "Vorschau konnte nicht angewendet werden.",
+    preview_restore_failed: "Lichtzustände konnten nicht wiederhergestellt werden. Bitte erneut Rückgängig wählen.",
+    lamp_palette: "Vorlagenfarben",
+    lamp_palette_color: "Palettenfarbe {n} verwenden",
     light_own_color: "Eigene Farbe",
     light_preset_color: "Lampenfarbe wählen",
     light_reset_color: "Vorlagenfarbe verwenden",

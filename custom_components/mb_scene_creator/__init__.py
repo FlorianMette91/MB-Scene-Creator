@@ -1,3 +1,4 @@
+# Modified by Codex (2026): reversible connection-owned scene previews.
 # Modified for MB Scene Creator (2026): independent integration namespace.
 # Modified by Codex (2026): optional persistent per-light colors.
 # Modified by andrejem (2026): start_dynamic_scene accepts optional per-light
@@ -23,6 +24,7 @@ from .const import *
 
 from .dynamic_scenes import DynamicScene, DynamicSceneManager
 from .presets import apply_preset
+from .preview import PreviewManager
 from .view import async_setup_view, async_remove_view
 from .util import lights_of_targets, resolve_entity_ids, split_off, turn_off_lights
 from .websocket_api import async_setup_websocket_api
@@ -532,6 +534,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MBSceneCreatorConfigEntr
         music_scenes=music_scenes,
         gradient=gradients,
         daytime=daytime,
+        preview=PreviewManager(hass),
     )
     # stopped in reverse order on unload
     entry.async_on_unload(dynamic_scenes.stop_all)
@@ -551,6 +554,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MBSceneCreatorConfigEntr
     return True
 
 async def async_unload_entry(hass: HomeAssistant, entry: MBSceneCreatorConfigEntry) -> bool:
+    await entry.runtime_data.preview.shutdown()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         # the panel is registered again by async_setup_entry (reload of the integration)

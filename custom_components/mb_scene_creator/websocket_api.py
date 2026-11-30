@@ -1,3 +1,4 @@
+# Modified by Codex (2026): reversible connection-owned scene previews.
 # Modified for MB Scene Creator (2026): independent integration namespace.
 # Modified by andrejem (2026): added mb_scene_creator/get_saved_scenes and
 # mb_scene_creator/resolve_targets (lights of a scene, for brightness per light) commands,
@@ -7,6 +8,7 @@
 # hiding built-in presets (set_preset_hidden), order of saved scenes (set_scene_order)
 
 import voluptuous as vol
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.components import websocket_api
 import homeassistant.helpers.config_validation as cv
 
@@ -23,6 +25,51 @@ from .daytime import next_changes, normalize, phase_at
 LIGHT_COLOR = vol.Schema({vol.Required("x"): vol.Coerce(float), vol.Required("y"): vol.Coerce(float)})
 
 def async_setup_websocket_api(_hass, dynamic_scene_manager, saved_scene_store=None) -> None:
+    # Connection-owned preview sessions are restored when the WebSocket closes.
+    @websocket_api.websocket_command({vol.Required("type"): "mb_scene_creator/preview_begin"})
+    @websocket_api.require_admin
+    @websocket_api.async_response
+    async def ws_preview_begin(hass, connection, msg):
+        data = find_data(hass)
+        if data is None:
+            raise HomeAssistantError("MB Scene Creator is not set up")
+        token = data.preview.begin(connection, msg["id"])
+        connection.send_result(msg["id"], {"token": token})
+
+    @websocket_api.websocket_command({
+        vol.Required("type"): "mb_scene_creator/preview_update",
+        vol.Required("token"): str, vol.Required("payload"): dict,
+    })
+    @websocket_api.require_admin
+    @websocket_api.async_response
+    async def ws_preview_update(hass, connection, msg):
+        from . import APPLY_PRESET_SCHEMA
+        from .const import MUSIC_PRESET_ID, DAYTIME_PRESET_ID
+        payload = APPLY_PRESET_SCHEMA(msg["payload"])
+        if payload["preset_id"] in (MUSIC_PRESET_ID, DAYTIME_PRESET_ID):
+            raise HomeAssistantError("Choose a color preset for the live preview")
+        data = find_data(hass)
+        if data is None:
+            raise HomeAssistantError("MB Scene Creator is not set up")
+        await data.preview.update(connection, msg["token"], payload)
+        connection.send_result(msg["id"])
+
+    @websocket_api.websocket_command({
+        vol.Required("type"): "mb_scene_creator/preview_end",
+        vol.Required("token"): str, vol.Optional("keep", default=False): bool,
+    })
+    @websocket_api.require_admin
+    @websocket_api.async_response
+    async def ws_preview_end(hass, connection, msg):
+        data = find_data(hass)
+        if data is None:
+            raise HomeAssistantError("MB Scene Creator is not set up")
+        await data.preview.end(connection, msg["token"], msg["keep"])
+        connection.send_result(msg["id"])
+
+    for command in (ws_preview_begin, ws_preview_update, ws_preview_end):
+        websocket_api.async_register_command(_hass, command)
+
     @websocket_api.websocket_command(
         {
             vol.Required("type"): "mb_scene_creator/get_dynamic_scenes",
