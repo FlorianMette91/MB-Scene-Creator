@@ -38,3 +38,6 @@ Original attribution, license and asset credits are retained.
 
 MB Scene Creator 0.1.1: original MB monogram and three-light branding, including
 theme-aware sidebar path and integration PNG icons, created for this project (2026).
+
+MB Scene Creator 0.1.3: per-lamp preset swatches and connection-owned reversible
+static previews with debounced live controls and rollback tests (2026).

@@ -18,6 +18,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: node tests/frontend/preview.cjs
       - run: npm run build
       - name: Check committed frontend bundle
         run: git diff --exit-code -- custom_components/mb_scene_creator/frontend/mb_scene_creator_panel.js

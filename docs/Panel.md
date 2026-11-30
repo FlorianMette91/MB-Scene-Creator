@@ -90,7 +90,7 @@ The editor works on its own copy of the scene; the *Presets* tab is not changed 
 | **All colors on gradient lamps** | Only when the scene has a gradient lamp: off = one color on these lamps too ([gradient lamps](Lights%20of%20a%20scene.md#gradient-lamps)) |
 | **Use in automations** | Entity ID of the scene with a **Copy** button |
 
-- **Try** applies the scene to the lights without saving.
+- **Try** starts a reversible static preview without saving (see below).
 - **Save** overwrites the scene (its entity keeps the ID), **Save as new** creates another scene,
   **Delete** removes the scene and its entity.
 - Settings of the scene that are not shown are kept when saving.
@@ -109,4 +109,32 @@ to load the new versioned icon set. The vector originals are in `assets/logo/`.
 Each lamp has a 0–100% brightness slider and a visible value. Moving it stores an
 independent lamp brightness. Use **Use scene brightness** to remove that override.
 Until adjusted, the slider follows the current scene brightness. Zero means off at start.
-Existing saved percentages remain unchanged. Preview and saving use the same service payloads.
+Existing saved percentages remain unchanged.
+
+## Palette and reversible live preview (0.1.3)
+
+Color-capable lamps show the selected preset’s palette as swatches. Tap a swatch
+to fix that color for that lamp; brightness remains independent. **Use preset color**
+removes the override. The full color picker is still available.
+
+For administrators, **Live preview** applies edits after a short pause. It starts off.
+**Try** applies a single preview. The first preview snapshots each affected lamp’s
+power, brightness and supported color/white state. Further edits retain that original
+snapshot. Removing a target restores that lamp immediately.
+
+**Undo preview** restores the original lights and disables live preview, keeping your
+draft edits. Closing, Escape or navigating away also attempts restoration. Saving
+keeps the current preview; saving with live preview enabled flushes the latest edit first.
+The backend waits for pending lamp writes before restoring. It also attempts restoration
+when it detects a lost browser connection or the integration unloads. Snapshots are
+in memory only: a server crash/restart or unavailable lamp can prevent restoration.
+If restoration fails in the editor, retry **Undo preview** after the lamp recovers.
+
+Preview shows a static frame, even for dynamic scenes. Music and time-of-day scenes
+use their existing separate controls; their playback is not started by this preview.
+Recognized gradient lamps are rejected because their full segment state cannot be
+restored from the normal light attributes. Stop active MB dynamic/music/daytime/optional
+scenes on the target lamps first. Another editor cannot preview the same lamps concurrently.
+External automations and manual changes are not paused; avoid changing the same lamps
+elsewhere during a preview. Device-specific effects and physical color accuracy still
+need testing with the actual lamp.

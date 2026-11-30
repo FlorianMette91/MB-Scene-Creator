@@ -41,7 +41,7 @@ Quellen: [Marketplace](https://www.home-assistant.io/integrations/marketplace/),
 
 Im Szeneneditor unter **Lampen dieser Szene** auf **Lampenfarbe wählen** klicken.
 Farbton und Sättigung oder einen Weißton einstellen. Die Helligkeit daneben separat
-mit dem Schieberegler von 0 bis 100 % wählen. **Testen** wendet die Werte an; **Speichern** behält sie dauerhaft.
+mit dem Schieberegler von 0 bis 100 % wählen. **Speichern** behält die Einstellungen dauerhaft.
 **Vorlagenfarbe verwenden** entfernt die individuelle Farbwahl.
 
 - Ohne eigene Einstellung gilt die Szenenhelligkeit. „Szenenhelligkeit übernehmen“ setzt den Regler darauf zurück; 0 % schaltet die Lampe beim Start aus.
@@ -54,6 +54,25 @@ mit dem Schieberegler von 0 bis 100 % wählen. **Testen** wendet die Werte an; *
 Details: [Lampen einer Szene](docs/Lights%20of%20a%20scene.md),
 [Panel](docs/Panel.md), [Dienste](docs/Services.md), [Raumkarte](docs/Room%20card.md).
 Die weiterführende Dokumentation ist auf Englisch.
+
+## Palette und Live-Vorschau (0.1.3)
+
+| Funktion | Bedienung |
+| --- | --- |
+| Palettenfarben pro Lampe | Ein Farbfeld unter der Lampe antippen, um diese Vorlagenfarbe fest zuzuweisen. |
+| Live-Vorschau | Änderungen an Farbe und Helligkeit nach kurzer Pause direkt an den Lampen sehen. Standardmäßig ausgeschaltet. |
+| Vorschau rückgängig | Den vorherigen Lampenzustand wiederherstellen, ohne die Änderungen im Editor zu verwerfen. |
+
+Auch **Testen** verwendet die rückgängig machbare Vorschau. Schließen oder Abbrechen
+stellt die vorherigen Lampenzustände wieder her; Speichern behält die aktuelle Vorschau.
+Die Vorschau benötigt Administratorrechte und zeigt bei dynamischen Szenen ein
+Standbild. Musik- und Tageszeit-Szenen sowie erkannte Verlaufslampen werden damit
+nicht getestet. Laufende MB-Szenen auf den betroffenen Lampen vorher stoppen.
+Andere Automationen sollten diese Lampen währenddessen nicht verändern.
+
+Bei erkanntem Verbindungsabbruch versucht Home Assistant ebenfalls die Wiederherstellung.
+Der Zwischenstand liegt nur im Arbeitsspeicher: Bei einem Absturz oder nicht erreichbaren
+Lampen ist die Wiederherstellung nicht garantiert. Details im [Panel-Handbuch](docs/Panel.md).
 
 ## Scene Studio ersetzen
 

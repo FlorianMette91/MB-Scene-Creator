@@ -1,0 +1,40 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+const code = ts.transpileModule(fs.readFileSync('js/scenePreview.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
+const context = {exports: {}};
+vm.runInNewContext(code, context);
+const {ScenePreview} = context.exports;
+(async () => {
+    const calls = [];
+    let release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    const preview = new ScenePreview(async msg => {
+        calls.push(msg);
+        if (msg.type.endsWith('begin')) return {token: 'test'};
+        if (msg.type.endsWith('update')) await delayed;
+    });
+    const write = preview.apply({brightness: 50});
+    const close = preview.end();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls.length, 2);
+    release();
+    await Promise.all([write, close]);
+    assert.equal(calls[2].type, 'mb_scene_creator/preview_end');
+    assert.equal(calls[2].keep, false);
+    await preview.apply({brightness: 100});
+    await preview.end();
+    assert.equal(calls.length, 3, 'closed preview cannot enqueue more writes');
+    let restores = 0;
+    const retry = new ScenePreview(async msg => {
+        if (msg.type.endsWith('begin')) return {token: 'retry'};
+        if (msg.type.endsWith('update')) throw Error('partial write');
+        if (msg.type.endsWith('end') && ++restores === 1) throw Error('offline');
+    });
+    await assert.rejects(retry.apply({}));
+    await assert.rejects(retry.end());
+    await retry.end();
+    assert.equal(restores, 2, 'restore can be retried after a partial failure');
+    console.log('PASS: preview queue, delayed write before restore, closed-session guard, failure retry');
+})();

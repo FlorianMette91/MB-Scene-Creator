@@ -1,3 +1,4 @@
+# Modified by Codex (2026): reversible connection-owned scene previews.
 # Modified for MB Scene Creator (2026): independent integration namespace.
 # Added by andrejem (2026): runtime data of the config entry (entry.runtime_data). Everything that
 # runs - saved scenes, dynamic scenes, optional lights, music scenes, gradient lamps - is created when
@@ -15,6 +16,7 @@ from homeassistant.exceptions import ServiceValidationError
 from .const import DOMAIN
 
 if TYPE_CHECKING:
+    from .preview import PreviewManager
     from .dynamic_scenes import DynamicSceneManager
     from .gradient import GradientLights
     from .daytime import Daytime
@@ -31,6 +33,7 @@ class MBSceneCreatorData:
     music_scenes: MusicScenes
     gradient: GradientLights
     daytime: Daytime
+    preview: PreviewManager | None = None
     # scene entities by saved scene id (scene.py), to mark a scene as activated
     scene_entities: dict = field(default_factory=dict)
 
